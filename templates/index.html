@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Station — Weather Instrument</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <div class="masthead-title">STATION<span>.</span></div>
+      <div class="masthead-sub">Live atmospheric readout</div>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div class="controls">
+    <div class="search-field">
+      <input id="cityInput" type="text" placeholder="Search a city — e.g. Mumbai, IN" autocomplete="off" />
+    </div>
+    <button class="btn primary" id="searchBtn">Search</button>
+    <button class="btn" id="geoBtn" title="Use current location">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      Locate
+    </button>
+    <div class="unit-toggle">
+      <button id="unitC" class="active">°C</button>
+      <button id="unitF">°F</button>
+    </div>
+  </div>
+
+  {% if not has_api_key %}
+  <div class="key-panel show">
+    No <code>OPENWEATHER_API_KEY</code> is configured on the server. Copy <code>.env.example</code> to
+    <code>.env</code>, add a free key from
+    <a href="https://openweathermap.org/api" target="_blank" rel="noopener">openweathermap.org/api</a>,
+    and restart the app.
+  </div>
+  {% endif %}
+
+  <div class="status" id="status"></div>
+
+  <div class="card" id="card">
+    <svg class="graph-bg" id="graphBg" viewBox="0 0 900 220" preserveAspectRatio="none"></svg>
+
+    <div class="hero">
+      <div>
+        <div class="hero-loc" id="heroLoc">—</div>
+        <div class="hero-city" id="heroCity">—</div>
+        <div class="hero-temp"><span id="heroTemp">--</span><span class="unit" id="heroUnit">°C</span></div>
+        <div class="hero-desc" id="heroDesc">—</div>
+        <div class="hero-feels" id="heroFeels">—</div>
+      </div>
+      <svg class="hero-icon" id="heroIcon" viewBox="0 0 100 100"></svg>
+    </div>
+
+    <div class="readouts">
+      <div class="readout">
+        <div class="readout-label">Humidity</div>
+        <div class="readout-value" id="rHumidity">—</div>
+      </div>
+      <div class="readout">
+        <div class="readout-label">Wind</div>
+        <div class="readout-value" id="rWind">—</div>
+      </div>
+      <div class="readout">
+        <div class="readout-label">Pressure</div>
+        <div class="readout-value" id="rPressure">—</div>
+      </div>
+      <div class="readout">
+        <div class="readout-label">Visibility</div>
+        <div class="readout-value" id="rVisibility">—</div>
+      </div>
+    </div>
+
+    <div class="subpanels">
+      <div class="subpanel">
+        <div class="subpanel-label">Sun path</div>
+        <svg class="sun-arc" id="sunArc" viewBox="0 0 300 110"></svg>
+        <div class="sun-times">
+          <span id="sunriseTime">--:--</span>
+          <span id="sunsetTime">--:--</span>
+        </div>
+      </div>
+      <div class="subpanel">
+        <div class="subpanel-label">Air quality</div>
+        <div class="aqi-row">
+          <div class="aqi-badge" id="aqiBadge">—</div>
+          <div class="aqi-detail">
+            <div id="aqiCategory">—</div>
+            <div class="aqi-fine" id="aqiFine">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="forecast-title" id="forecastTitle">5-day forecast</div>
+  <div class="forecast" id="forecast"></div>
+
+  <div class="history" id="history"></div>
+
+  <footer>
+    Data via OpenWeatherMap &middot; Flask backend keeps the API key server-side
+  </footer>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+"""Station — Flask backend for a weather instrument-panel web app.
+
+Run with:
+    python app.py
+
+Requires an OPENWEATHER_API_KEY in the environment (or a .env file —
+see .env.example). The key never reaches the browser: the frontend
+only ever talks to this server's /api/* routes.
+"""
+
+import logging
+import os
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request
+
+from services import db
+from services.exceptions import WeatherServiceError
+from services.weather_service import get_weather
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("station")
+
+app = Flask(__name__)
+API_KEY = os.environ.get("OPENWEATHER_API_KEY", "")
+
+db.init_db()
+
+
+@app.route("/")
+def index():
+    return render_template("index.html", has_api_key=bool(API_KEY))
+
+
+@app.route("/api/weather")
+def api_weather():
+    city = request.args.get("city", "").strip() or None
+    lat = request.args.get("lat", type=float)
+    lon = request.args.get("lon", type=float)
+    units = request.args.get("units", "metric")
+
+    if units not in ("metric", "imperial"):
+        return jsonify({"error": "units must be 'metric' or 'imperial'"}), 400
+    if not city and (lat is None or lon is None):
+        return jsonify({"error": "Provide either ?city= or both ?lat= and ?lon="}), 400
+
+    try:
+        data = get_weather(api_key=API_KEY, city=city, lat=lat, lon=lon, units=units)
+    except WeatherServiceError as exc:
+        logger.warning("weather lookup failed: %s", exc)
+        return jsonify({"error": str(exc)}), exc.status_code
+
+    db.record_search(
+        data["location"]["name"],
+        data["location"]["country"],
+        data["location"]["lat"],
+        data["location"]["lon"],
+    )
+    return jsonify(data)
+
+
+@app.route("/api/history", methods=["GET"])
+def api_history_get():
+    return jsonify(db.recent_searches())
+
+
+@app.route("/api/history", methods=["DELETE"])
+def api_history_clear():
+    db.clear_history()
+    return jsonify({"ok": True})
+
+
+@app.errorhandler(404)
+def not_found(_exc):
+    return jsonify({"error": "Not found"}), 404
+
+
+@app.errorhandler(500)
+def server_error(_exc):
+    logger.exception("Unhandled server error")
+    return jsonify({"error": "Internal server error"}), 500
+
+
+if __name__ == "__main__":
+    if not API_KEY:
+        logger.warning(
+            "OPENWEATHER_API_KEY is not set. Copy .env.example to .env and add your key."
+        )
+    app.run(debug=True, port=5000)
