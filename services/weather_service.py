@@ -115,9 +115,35 @@ def _sun_progress(sunrise_ts: int, sunset_ts: int, tz_offset_seconds: int) -> di
     return {
         "sunrise": sunrise_local.strftime("%H:%M"),
         "sunset": sunset_local.strftime("%H:%M"),
+        "local_time": now_local.strftime("%H:%M"),
         "day_progress": round(progress, 4),
         "is_daytime": is_daytime,
     }
+
+
+def classify_sky(weather_id: int, is_daytime: bool) -> str:
+    """Map OpenWeatherMap's condition-code taxonomy to one of a small set
+    of "sky themes" the frontend uses to pick a background treatment.
+
+    OWM group codes: 2xx thunderstorm, 3xx drizzle, 5xx rain, 6xx snow,
+    7xx atmosphere (mist/haze/fog/etc), 800 clear, 80x clouds.
+    """
+    group = weather_id // 100
+    if group == 2:
+        return "storm"
+    if group == 3:
+        return "drizzle"
+    if group == 5:
+        return "rain"
+    if group == 6:
+        return "snow"
+    if group == 7:
+        return "mist"
+    if weather_id == 800:
+        return "clear_day" if is_daytime else "clear_night"
+    if group == 8:
+        return "cloudy_day" if is_daytime else "cloudy_night"
+    return "clear_day" if is_daytime else "clear_night"
 
 
 def _daily_forecast(forecast_json: dict) -> list[dict]:
@@ -181,6 +207,12 @@ def get_weather(*, api_key: str, city: str | None = None,
 
     wind_deg = current["wind"].get("deg", 0)
     aqi_index = aqi_json["list"][0]["main"]["aqi"]
+    sun = _sun_progress(
+        current["sys"]["sunrise"],
+        current["sys"]["sunset"],
+        current["timezone"],
+    )
+    sky_theme = classify_sky(current["weather"][0]["id"], sun["is_daytime"])
 
     result = {
         "location": {
@@ -202,11 +234,8 @@ def get_weather(*, api_key: str, city: str | None = None,
             "wind_deg": wind_deg,
             "wind_compass": deg_to_compass(wind_deg),
         },
-        "sun": _sun_progress(
-            current["sys"]["sunrise"],
-            current["sys"]["sunset"],
-            current["timezone"],
-        ),
+        "sun": sun,
+        "sky_theme": sky_theme,
         "air_quality": {
             "aqi": aqi_index,
             "category": AQI_LABELS.get(aqi_index, "Unknown"),

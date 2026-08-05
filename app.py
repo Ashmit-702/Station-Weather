@@ -27,7 +27,7 @@ logging.basicConfig(
 logger = logging.getLogger("station")
 
 app = Flask(__name__)
-API_KEY = os.environ.get("OPENWEATHER_API_KEY", "")
+API_KEY = os.environ.get("OPENWEATHER_API_KEY", "").strip()
 
 try:
     db.init_db()

@@ -13,7 +13,7 @@ import pytest
 
 from services.cache import TTLCache
 from services.exceptions import CityNotFoundError, InvalidAPIKeyError
-from services.weather_service import deg_to_compass, get_weather, _sun_progress
+from services.weather_service import deg_to_compass, get_weather, _sun_progress, classify_sky
 from services import weather_service
 
 
@@ -57,6 +57,21 @@ def test_sun_progress_before_sunrise():
     assert result["day_progress"] == 0.0
 
 
+@pytest.mark.parametrize("weather_id,is_daytime,expected", [
+    (800, True, "clear_day"),
+    (800, False, "clear_night"),
+    (801, True, "cloudy_day"),
+    (802, False, "cloudy_night"),
+    (211, True, "storm"),
+    (301, True, "drizzle"),
+    (501, True, "rain"),
+    (601, True, "snow"),
+    (741, True, "mist"),
+])
+def test_classify_sky(weather_id, is_daytime, expected):
+    assert classify_sky(weather_id, is_daytime) == expected
+
+
 # ---------- cache ----------
 
 def test_cache_set_and_get():
@@ -92,7 +107,7 @@ CURRENT_JSON = {
     "name": "Mumbai",
     "sys": {"country": "IN", "sunrise": 0, "sunset": 100000},
     "timezone": 19800,
-    "weather": [{"description": "clear sky", "icon": "01d"}],
+    "weather": [{"description": "clear sky", "icon": "01d", "id": 800}],
     "main": {"temp": 30, "feels_like": 33, "humidity": 70, "pressure": 1008},
     "clouds": {"all": 10},
     "wind": {"speed": 3.1, "deg": 200},

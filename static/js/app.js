@@ -14,10 +14,14 @@ const els = {
   unitC: document.getElementById('unitC'),
   unitF: document.getElementById('unitF'),
   status: document.getElementById('status'),
+  statusIcon: document.getElementById('statusIcon'),
+  statusText: document.getElementById('statusText'),
   card: document.getElementById('card'),
   graphBg: document.getElementById('graphBg'),
+  skyBg: document.getElementById('skyBg'),
   heroLoc: document.getElementById('heroLoc'),
   heroCity: document.getElementById('heroCity'),
+  heroLocalTime: document.getElementById('heroLocalTime'),
   heroTemp: document.getElementById('heroTemp'),
   heroUnit: document.getElementById('heroUnit'),
   heroDesc: document.getElementById('heroDesc'),
@@ -38,6 +42,53 @@ const els = {
   history: document.getElementById('history'),
   clock: document.getElementById('clock'),
 };
+
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- sky background: builds decorative elements for the current theme ---- */
+function renderSky(theme){
+  els.skyBg.dataset.sky = theme;
+  if(prefersReducedMotion){ els.skyBg.innerHTML = ''; return; }
+
+  const rand = (min, max) => Math.random() * (max - min) + min;
+  let html = '';
+
+  if(theme === 'clear_night' || theme === 'cloudy_night'){
+    for(let i = 0; i < 40; i++){
+      html += `<div class="sky-el sky-star" style="top:${rand(0,70)}%; left:${rand(0,100)}%; animation-delay:${rand(0,3)}s;"></div>`;
+    }
+    html += `<div class="sky-el sky-moon" style="width:90px; height:90px; top:8%; right:12%;"></div>`;
+  }
+  if(theme === 'clear_day'){
+    html += `<div class="sky-el sky-sun" style="width:220px; height:220px; top:-4%; right:8%;"></div>`;
+  }
+  if(theme === 'cloudy_day' || theme === 'cloudy_night' || theme === 'rain' || theme === 'drizzle' || theme === 'storm'){
+    const count = theme === 'storm' ? 5 : 3;
+    for(let i = 0; i < count; i++){
+      const size = rand(140, 260);
+      html += `<div class="sky-el sky-cloud" style="width:${size}px; height:${size*0.5}px; top:${rand(4,30)}%; left:${rand(-10,80)}%; animation-duration:${rand(50,90)}s; animation-delay:-${rand(0,60)}s;"></div>`;
+    }
+  }
+  if(theme === 'rain' || theme === 'drizzle' || theme === 'storm'){
+    const count = theme === 'storm' ? 60 : 36;
+    for(let i = 0; i < count; i++){
+      html += `<div class="sky-el sky-drop" style="height:${rand(14,26)}px; top:0; left:${rand(0,100)}%; animation-duration:${rand(0.5,1)}s; animation-delay:-${rand(0,1)}s;"></div>`;
+    }
+  }
+  if(theme === 'snow'){
+    for(let i = 0; i < 40; i++){
+      const size = rand(2,4);
+      html += `<div class="sky-el sky-flake" style="width:${size}px; height:${size}px; top:0; left:${rand(0,100)}%; animation-duration:${rand(6,12)}s; animation-delay:-${rand(0,10)}s;"></div>`;
+    }
+  }
+  if(theme === 'mist'){
+    for(let i = 0; i < 4; i++){
+      html += `<div class="sky-el sky-fogband" style="top:${rand(10,70)}%; animation-duration:${rand(14,22)}s; animation-delay:-${rand(0,10)}s;"></div>`;
+    }
+  }
+  els.skyBg.innerHTML = html;
+}
+renderSky('clear_night'); // sensible default before the first search
 
 /* ---- clock ---- */
 function tickClock(){
@@ -131,9 +182,9 @@ function animateNumber(el, to){
 }
 
 /* ---- status ---- */
-function setStatus(msg, isError){
-  els.status.textContent = msg;
-  els.status.className = 'status show' + (isError ? ' error' : '');
+function setStatus(msg, isError, done){
+  els.statusText.textContent = msg;
+  els.status.className = 'status show' + (isError ? ' error' : '') + (done ? ' done' : '');
 }
 function clearStatus(){ els.status.className = 'status'; }
 
@@ -169,9 +220,11 @@ async function loadHistory(){
 async function fetchWeather(query){
   lastQuery = query;
   setStatus('Reading the instrument…');
-  els.card.classList.remove('show');
   els.forecastTitle.classList.remove('show');
   els.forecast.innerHTML = '';
+  if(els.card.classList.contains('show')){
+    els.card.classList.add('loading'); // keep last result visible, dimmed, while refetching
+  }
 
   const params = new URLSearchParams({ units: unit });
   if(query.type === 'city') params.set('city', query.value);
@@ -182,21 +235,27 @@ async function fetchWeather(query){
     const data = await res.json();
     if(!res.ok){ throw new Error(data.error || `Server returned ${res.status}`); }
     render(data);
-    clearStatus();
+    setStatus('Up to date', false, true);
+    setTimeout(clearStatus, 2000);
+    els.card.classList.remove('loading');
     els.card.classList.add('show');
     loadHistory();
   } catch(err){
+    els.card.classList.remove('loading');
     setStatus(err.message || 'Something went wrong.', true);
   }
 }
 
 function render(data){
-  const { location, current, sun, air_quality, forecast, trend, units } = data;
+  const { location, current, sun, air_quality, forecast, trend, units, sky_theme } = data;
   const unitLabel = units === 'metric' ? '°C' : '°F';
   const windUnit = units === 'metric' ? 'm/s' : 'mph';
 
-  els.heroLoc.textContent = `${location.lat.toFixed(2)}°, ${location.lon.toFixed(2)}° — ${new Date().toDateString()}`;
+  renderSky(sky_theme);
+
+  els.heroLoc.textContent = `${location.lat.toFixed(2)}°, ${location.lon.toFixed(2)}°`;
   els.heroCity.textContent = `${location.name}, ${location.country}`;
+  els.heroLocalTime.textContent = `Local time ${sun.local_time}`;
   animateNumber(els.heroTemp, current.temp);
   els.heroUnit.textContent = unitLabel;
   els.heroDesc.textContent = current.description;
@@ -258,4 +317,4 @@ els.geoBtn.addEventListener('click', () => {
 drawGraph([]);
 drawSunArc(0.5, true);
 loadHistory();
-setStatus('Enter a city, or press Locate to use your current position.');
+setStatus('Enter a city, or press Locate to use your current position.', false, true);

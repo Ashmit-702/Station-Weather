@@ -12,21 +12,102 @@
   --danger:#E27D60;
   --good:#5FB37A;
   --radius: 4px;
+  --accent: var(--amber);
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
 body{
-  background:
-    radial-gradient(1200px 600px at 15% -10%, rgba(232,163,76,0.08), transparent 60%),
-    radial-gradient(1000px 700px at 100% 0%, rgba(95,179,170,0.07), transparent 55%),
-    var(--sky-deep);
+  background:var(--sky-deep);
   color:var(--cloud);
   font-family:'IBM Plex Sans', sans-serif;
   min-height:100vh;
   padding:40px 20px 80px;
   -webkit-font-smoothing:antialiased;
+  position:relative;
 }
-.wrap{max-width:920px;margin:0 auto;}
+.wrap{max-width:920px;margin:0 auto; position:relative; z-index:1;}
+
+/* ============================================================
+   SKY BACKGROUND — a fixed layer behind everything, swapped by
+   JS via [data-sky] to match live weather conditions. Each theme
+   only changes the gradient + which decorative elements are
+   present; layout never shifts.
+   ============================================================ */
+.sky-bg{
+  position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(232,163,76,0.08), transparent 60%),
+    radial-gradient(1000px 700px at 100% 0%, rgba(95,179,170,0.07), transparent 55%),
+    var(--sky-deep);
+  transition: background 1.4s ease;
+}
+.sky-bg[data-sky="clear_day"]{
+  background:
+    radial-gradient(900px 500px at 80% -5%, rgba(232,163,76,0.22), transparent 60%),
+    radial-gradient(1000px 700px at 0% 100%, rgba(95,179,170,0.06), transparent 55%),
+    linear-gradient(180deg, #16283F 0%, #101E30 55%);
+}
+.sky-bg[data-sky="clear_night"]{
+  background:
+    radial-gradient(900px 500px at 80% -5%, rgba(95,120,179,0.10), transparent 60%),
+    linear-gradient(180deg, #0B1526 0%, #0D1220 60%);
+}
+.sky-bg[data-sky="cloudy_day"]{
+  background: linear-gradient(180deg, #223650 0%, #16263B 60%);
+}
+.sky-bg[data-sky="cloudy_night"]{
+  background: linear-gradient(180deg, #131E30 0%, #0D1526 60%);
+}
+.sky-bg[data-sky="rain"], .sky-bg[data-sky="drizzle"]{
+  background: linear-gradient(180deg, #16222F 0%, #0F1A24 60%);
+}
+.sky-bg[data-sky="storm"]{
+  background: linear-gradient(180deg, #10141E 0%, #0A0D14 60%);
+}
+.sky-bg[data-sky="snow"]{
+  background: linear-gradient(180deg, #26374D 0%, #16283F 60%);
+}
+.sky-bg[data-sky="mist"]{
+  background: linear-gradient(180deg, #202E3F 0%, #16222F 60%);
+}
+
+.sky-el{position:absolute;}
+.sky-star{width:2px; height:2px; background:#F4F7F8; border-radius:50%; animation: twinkle 3.4s ease-in-out infinite;}
+.sky-cloud{
+  background: rgba(244,247,248,0.05); border-radius:50%; filter: blur(2px);
+  animation: drift linear infinite;
+}
+.sky-sun{
+  border-radius:50%;
+  background: radial-gradient(circle, rgba(232,163,76,0.5) 0%, rgba(232,163,76,0) 70%);
+  animation: pulse-glow 6s ease-in-out infinite;
+}
+.sky-moon{
+  border-radius:50%;
+  background: radial-gradient(circle, rgba(200,215,235,0.35) 0%, rgba(200,215,235,0) 70%);
+}
+.sky-drop{
+  width:1.5px; background: linear-gradient(180deg, transparent, rgba(95,179,170,0.35));
+  animation: fall linear infinite;
+}
+.sky-flake{
+  border-radius:50%; background: rgba(244,247,248,0.55);
+  animation: snowfall linear infinite;
+}
+.sky-fogband{
+  height:60px; width:140%; left:-20%;
+  background: linear-gradient(90deg, transparent, rgba(244,247,248,0.06), transparent);
+  animation: fogdrift linear infinite;
+}
+@keyframes twinkle{0%,100%{opacity:0.15;} 50%{opacity:0.9;}}
+@keyframes drift{from{transform:translateX(-10%);} to{transform:translateX(110vw);}}
+@keyframes pulse-glow{0%,100%{opacity:0.6;} 50%{opacity:1;}}
+@keyframes fall{from{transform:translateY(-10vh);} to{transform:translateY(110vh);}}
+@keyframes snowfall{
+  from{transform:translate(0,-10vh) rotate(0deg);}
+  to{transform:translate(20px,110vh) rotate(180deg);}
+}
+@keyframes fogdrift{from{transform:translateX(-5%);} to{transform:translateX(5%);}}
 
 /* ---------- Header ---------- */
 .masthead{
@@ -67,17 +148,47 @@ body{
 .key-panel a{color:var(--amber);}
 .key-panel code{background:var(--sky-deep); padding:2px 6px; border-radius:3px; font-family:'IBM Plex Mono', monospace; font-size:12px;}
 
-.status{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--slate); padding:14px 0; display:none;}
-.status.show{display:block;}
-.status.error{color:var(--danger);}
+.status{
+  font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--slate);
+  display:none; align-items:center; gap:10px;
+  background:var(--sky-mid); border:1px solid var(--line-strong); border-radius:var(--radius);
+  padding:12px 16px; margin-bottom:20px;
+}
+.status.show{display:flex;}
+.status.error{color:var(--danger); border-color:rgba(226,125,96,0.4); background:rgba(226,125,96,0.08);}
+.status-icon{width:14px; height:14px; flex-shrink:0; border-radius:50%; background:var(--slate-dim); position:relative;}
+.status.error .status-icon{background:var(--danger);}
+.status:not(.error) .status-icon{
+  background:transparent; border:2px solid var(--slate-dim); border-top-color:var(--amber);
+  animation: spin 0.8s linear infinite;
+}
+.status.done:not(.error) .status-icon{display:none;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.card.loading .hero-temp, .card.loading .hero-desc, .card.loading .hero-feels,
+.card.loading .readout-value{
+  color:transparent; position:relative; border-radius:3px; overflow:hidden;
+  background:linear-gradient(90deg, var(--sky-mid) 25%, rgba(244,247,248,0.08) 50%, var(--sky-mid) 75%);
+  background-size:200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer{0%{background-position:200% 0;} 100%{background-position:-200% 0;}}
 
 /* ---------- Hero card ---------- */
-.card{background:var(--sky-card); border:1px solid var(--line); border-radius:6px; padding:28px 28px 8px; position:relative; overflow:hidden; display:none;}
+.card{
+  background:rgba(28,49,81,0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border:1px solid var(--line); border-radius:8px; padding:28px 28px 8px; position:relative; overflow:hidden; display:none;
+  box-shadow: 0 24px 60px -20px rgba(0,0,0,0.5);
+  animation: cardIn .5s ease;
+}
+@keyframes cardIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
 .card.show{display:block;}
 .graph-bg{position:absolute; inset:0; opacity:0.5; pointer-events:none;}
 .hero{position:relative; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:20px; padding-bottom:26px;}
 .hero-loc{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--slate); margin-bottom:6px;}
-.hero-city{font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; margin-bottom:14px;}
+.hero-city{font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; margin-bottom:14px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;}
+.hero-localtime{font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500; color:var(--slate); letter-spacing:0.03em;}
 .hero-temp{font-family:'Space Grotesk', sans-serif; font-size:76px; font-weight:700; line-height:1; display:flex; align-items:flex-start;}
 .hero-temp .unit{font-size:28px; margin-top:8px; color:var(--slate); font-weight:500;}
 .hero-desc{font-family:'IBM Plex Sans', sans-serif; font-size:15px; color:var(--slate); text-transform:capitalize; margin-top:6px;}
@@ -114,7 +225,13 @@ body{
 .forecast-title{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--slate-dim); margin:32px 0 12px; display:none;}
 .forecast-title.show{display:block;}
 .forecast{display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-bottom:8px;}
-.fcard{background:var(--sky-card); border:1px solid var(--line); border-radius:4px; padding:16px 8px; text-align:center; opacity:0; transform:translateY(8px); animation:fcardIn .5s ease forwards;}
+.fcard{
+  background:rgba(28,49,81,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border:1px solid var(--line); border-radius:6px; padding:16px 8px; text-align:center;
+  opacity:0; transform:translateY(8px); animation:fcardIn .5s ease forwards;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.fcard:hover{border-color:var(--line-strong); transform:translateY(-2px);}
 @keyframes fcardIn{to{opacity:1; transform:translateY(0);}}
 .fcard-day{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--slate); margin-bottom:10px;}
 .fcard svg{width:34px; height:34px; margin-bottom:8px;}
