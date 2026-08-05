@@ -24,6 +24,24 @@ hour to activate).
 pytest -v
 ```
 
+## Deploying to Vercel
+
+The repo already includes `vercel.json` and `api/index.py`, which is the
+entrypoint structure Vercel's Python builder expects. Two things matter:
+
+1. **Set the environment variable in the Vercel dashboard**, not just in
+   `.env` (which isn't deployed): Project → Settings → Environment Variables
+   → add `OPENWEATHER_API_KEY`.
+2. **The database is ephemeral on Vercel.** Serverless functions run on a
+   read-only filesystem except `/tmp`, so `services/db.py` detects that
+   (`VERCEL` env var) and writes there instead — search history will work,
+   but resets between cold starts. That's expected on serverless; use a
+   hosted DB (Postgres, Turso, etc.) instead of SQLite if persistent history
+   matters for the deployed version. The app also now degrades gracefully:
+   if the DB layer fails to initialize for any reason, weather lookups keep
+   working and history silently returns empty instead of crashing the whole
+   function.
+
 ## Project layout
 
 ```

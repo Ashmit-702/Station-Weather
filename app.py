@@ -29,7 +29,15 @@ logger = logging.getLogger("station")
 app = Flask(__name__)
 API_KEY = os.environ.get("OPENWEATHER_API_KEY", "")
 
-db.init_db()
+try:
+    db.init_db()
+    DB_AVAILABLE = True
+except Exception:
+    # Search history is a nice-to-have. If the filesystem is read-only
+    # (or anything else about the DB setup fails), log it and keep serving
+    # weather lookups instead of crashing the whole app on cold start.
+    logger.exception("Could not initialize the search-history database; continuing without it.")
+    DB_AVAILABLE = False
 
 
 @app.route("/")
@@ -55,23 +63,30 @@ def api_weather():
         logger.warning("weather lookup failed: %s", exc)
         return jsonify({"error": str(exc)}), exc.status_code
 
-    db.record_search(
-        data["location"]["name"],
-        data["location"]["country"],
-        data["location"]["lat"],
-        data["location"]["lon"],
-    )
+    if DB_AVAILABLE:
+        try:
+            db.record_search(
+                data["location"]["name"],
+                data["location"]["country"],
+                data["location"]["lat"],
+                data["location"]["lon"],
+            )
+        except Exception:
+            logger.exception("Failed to record search history; continuing anyway.")
     return jsonify(data)
 
 
 @app.route("/api/history", methods=["GET"])
 def api_history_get():
+    if not DB_AVAILABLE:
+        return jsonify([])
     return jsonify(db.recent_searches())
 
 
 @app.route("/api/history", methods=["DELETE"])
 def api_history_clear():
-    db.clear_history()
+    if DB_AVAILABLE:
+        db.clear_history()
     return jsonify({"ok": True})
 
 

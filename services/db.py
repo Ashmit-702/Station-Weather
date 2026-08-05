@@ -6,11 +6,24 @@ problem needs, and it's a chance to show comfort with raw SQL and
 parameterized queries (i.e. no string-formatted SQL, ever).
 """
 
+import logging
+import os
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent / "station.db"
+logger = logging.getLogger(__name__)
+
+# Serverless platforms like Vercel ship a read-only filesystem except for
+# /tmp. Writing station.db next to the source code (fine for a normal
+# server) crashes every request on Vercel before it even reaches Flask.
+# Detect that case and fall back to /tmp, which is writable but ephemeral
+# (wiped between cold starts) — acceptable for a "recent searches" list.
+if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    DB_PATH = Path(tempfile.gettempdir()) / "station.db"
+else:
+    DB_PATH = Path(__file__).resolve().parent.parent / "station.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS search_history (
