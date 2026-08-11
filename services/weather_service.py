@@ -146,6 +146,49 @@ def classify_sky(weather_id: int, is_daytime: bool) -> str:
     return "clear_day" if is_daytime else "clear_night"
 
 
+def _hourly_forecast(forecast_json: dict, count: int = 8) -> list[dict]:
+    """Next `count` 3-hour forecast slots, for an hourly-look strip."""
+    hours = []
+    for entry in forecast_json.get("list", [])[:count]:
+        time_str = entry["dt_txt"].split(" ")[1][:5]
+        hours.append({
+            "time": time_str,
+            "icon": entry["weather"][0]["icon"],
+            "temp": round(entry["main"]["temp"]),
+            "pop": round(entry.get("pop", 0) * 100),  # probability of precipitation, %
+        })
+    return hours
+
+
+def advisory(*, weather_id: int, temp: float, wind_speed: float, aqi: int, units: str) -> str:
+    """A short, rule-based "what should I do" line. Deliberately simple
+    (no ML, no external call) — the point is showing clean decision logic
+    over structured data, which is exactly what a lot of real backend
+    work looks like."""
+    group = weather_id // 100
+    wind_threshold = 10.8 if units == "metric" else 24  # ~ Beaufort force 6
+
+    if group == 2:
+        return "Thunderstorms nearby — best to stay indoors if you can."
+    if group in (3, 5):
+        return "Rain expected — grab an umbrella before heading out."
+    if group == 6:
+        return "Snow expected — watch for slippery roads and sidewalks."
+    if group == 7:
+        return "Reduced visibility outside — take it slow if you're driving."
+    if aqi >= 4:
+        return "Air quality is poor today — consider a mask if you're sensitive to pollution."
+    if wind_speed >= wind_threshold:
+        return "Quite windy out there — secure loose items if you're outside."
+    hot_threshold = 33 if units == "metric" else 91
+    cold_threshold = 5 if units == "metric" else 41
+    if temp >= hot_threshold:
+        return "Hot out there — stay hydrated and avoid peak sun hours."
+    if temp <= cold_threshold:
+        return "Chilly today — a jacket is a good idea."
+    return "Conditions look pleasant — a good day to be outside."
+
+
 def _daily_forecast(forecast_json: dict) -> list[dict]:
     """Reduce the 3-hour forecast feed to one representative entry per day,
     preferring the reading closest to local noon."""
@@ -243,7 +286,15 @@ def get_weather(*, api_key: str, city: str | None = None,
             "pm10": round(aqi_json["list"][0]["components"].get("pm10", 0), 1),
         },
         "forecast": _daily_forecast(forecast_json),
+        "hourly": _hourly_forecast(forecast_json),
         "trend": [round(e["main"]["temp"]) for e in forecast_json.get("list", [])[:16]],
+        "advisory": advisory(
+            weather_id=current["weather"][0]["id"],
+            temp=current["main"]["temp"],
+            wind_speed=current["wind"]["speed"],
+            aqi=aqi_index,
+            units=units,
+        ),
         "units": units,
         "fetched_in_ms": elapsed_ms,
         "cached": False,

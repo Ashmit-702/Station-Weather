@@ -22,6 +22,8 @@
     <div class="clock" id="clock"></div>
   </div>
 
+  <div class="pinned-row" id="pinnedRow"></div>
+
   <div class="controls">
     <div class="search-field">
       <input id="cityInput" type="text" placeholder="Search a city — e.g. Mumbai, IN" autocomplete="off" />
@@ -52,7 +54,7 @@
   </div>
 
   <div class="card" id="card">
-    <svg class="graph-bg" id="graphBg" viewBox="0 0 900 220" preserveAspectRatio="none"></svg>
+    <svg class="graph-bg" id="graphBg" viewBox="0 0 900 260" preserveAspectRatio="none"></svg>
 
     <div class="hero">
       <div>
@@ -60,10 +62,12 @@
         <div class="hero-city">
           <span id="heroCity">—</span>
           <span class="hero-localtime" id="heroLocalTime"></span>
+          <button class="pin-btn" id="pinBtn" title="Pin this city" aria-label="Pin this city">☆</button>
         </div>
         <div class="hero-temp"><span id="heroTemp">--</span><span class="unit" id="heroUnit">°C</span></div>
         <div class="hero-desc" id="heroDesc">—</div>
         <div class="hero-feels" id="heroFeels">—</div>
+        <div class="hero-advisory" id="heroAdvisory"></div>
       </div>
       <svg class="hero-icon" id="heroIcon" viewBox="0 0 100 100"></svg>
     </div>
@@ -108,6 +112,9 @@
       </div>
     </div>
   </div>
+
+  <div class="forecast-title" id="hourlyTitle">Next hours</div>
+  <div class="hourly" id="hourly"></div>
 
   <div class="forecast-title" id="forecastTitle">5-day forecast</div>
   <div class="forecast" id="forecast"></div>

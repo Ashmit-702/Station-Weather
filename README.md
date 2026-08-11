@@ -62,32 +62,51 @@ tests/test_weather_service.py Unit tests (pure logic + mocked HTTP)
 - **Multi-endpoint API orchestration**: current weather, 5-day forecast, and
   air quality are three separate OpenWeatherMap endpoints, chained together
   (forecast + air quality need coordinates from the first call).
-- **Concurrency**: the forecast and air-quality calls are independent once
-  coordinates are known, so they run in parallel via
-  `concurrent.futures.ThreadPoolExecutor` instead of sequentially — a
-  measurable latency win, and `fetched_in_ms` in the response shows it.
+- **Concurrency, used twice, for two different reasons**: the forecast and
+  air-quality calls for a single city run in parallel via
+  `ThreadPoolExecutor` (`weather_service.get_weather`), and pinned-city
+  dashboard lookups for *multiple* cities also run concurrently
+  (`app.api_pinned_list`) — the same pattern applied at two different
+  scopes, worth pointing out explicitly in an interview.
+- **A multi-city pinned dashboard**: pin up to 6 cities (persisted in
+  SQLite), and every page load re-fetches all of them concurrently so the
+  strip at the top always shows live temperatures.
+- **Rule-based decision logic**: `advisory()` turns condition code, wind
+  speed, temperature, and AQI into a one-line "what should I do" message —
+  simple, testable, deterministic logic instead of hardcoded strings.
 - **Thread-safe caching**: a small TTL cache with a `threading.Lock`, since
   Flask's dev server (and most WSGI servers) can handle concurrent requests
   and the free OpenWeatherMap tier has a strict rate limit.
-- **A real database, not just in-memory state**: recent searches persist in
-  SQLite via the stdlib `sqlite3` module, with parameterized queries only.
+- **A real database, not just in-memory state**: recent searches and pinned
+  cities persist in SQLite via the stdlib `sqlite3` module, with
+  parameterized queries only.
 - **Custom exception hierarchy**: `CityNotFoundError`, `InvalidAPIKeyError`,
   `UpstreamTimeoutError` map cleanly to HTTP status codes in the Flask layer,
   instead of one generic try/except.
-- **Server-side date/timezone math**: sunrise/sunset and "how far through
-  daylight are we" are computed in Python with `datetime`/`timezone`, not
-  guessed at in JavaScript.
+- **Server-side date/timezone math**: sunrise/sunset, local time, and "how
+  far through daylight are we" are computed in Python with
+  `datetime`/`timezone`, not guessed at in JavaScript.
 - **Security-conscious architecture**: the API key lives in an environment
-  variable and is never sent to the browser — the frontend is a pure
-  consumer of our own JSON API.
-- **Tests with mocked HTTP**: `unittest.mock.patch` stands in for
-  `requests.get`, so the suite runs in under a second with no network access
-  or real API key, and covers success, 404, 401, and cache-expiry paths.
+  variable (stripped of stray whitespace) and is never sent to the browser
+  — the frontend is a pure consumer of our own JSON API.
+- **37 tests with mocked HTTP**: unit tests for pure logic (compass
+  conversion, sky classification, advisory rules, cache expiry) plus
+  Flask-test-client integration tests for every route, including the
+  pinned-cities CRUD flow. No network access or real API key needed to run
+  the suite.
+
+## Frontend highlights
+
+- A live **sky background** (stars/moon, drifting clouds, falling rain or
+  snow, hazy fog bands) that changes with the real weather condition and
+  time of day — driven by `sky_theme`, computed server-side.
+- An **hourly strip** and **5-day forecast**, a **sun-path arc**, an
+  **air-quality gauge**, and a **pinned-cities dashboard**, all on one page.
+- A loading skeleton and a real status/error banner instead of plain text.
 
 ## Ideas to push it further
 
 - Swap SQLite for Postgres and add a `Dockerfile` for deployment.
 - Add rate limiting per client IP (e.g. `Flask-Limiter`) in front of `/api/weather`.
-- Add a `/api/weather/compare?cities=a,b,c` endpoint that fans out concurrent
-  lookups for several cities at once — a natural extension of the existing
-  `ThreadPoolExecutor` pattern.
+- Add weather alerts (One Call 3.0's `alerts` field) as a banner when severe
+  weather is active for the searched location.

@@ -13,7 +13,7 @@ import pytest
 
 from services.cache import TTLCache
 from services.exceptions import CityNotFoundError, InvalidAPIKeyError
-from services.weather_service import deg_to_compass, get_weather, _sun_progress, classify_sky
+from services.weather_service import deg_to_compass, get_weather, _sun_progress, classify_sky, advisory
 from services import weather_service
 
 
@@ -70,6 +70,33 @@ def test_sun_progress_before_sunrise():
 ])
 def test_classify_sky(weather_id, is_daytime, expected):
     assert classify_sky(weather_id, is_daytime) == expected
+
+
+def test_advisory_rain_takes_priority():
+    msg = advisory(weather_id=500, temp=25, wind_speed=2, aqi=1, units="metric")
+    assert "umbrella" in msg.lower()
+
+
+def test_advisory_storm_takes_priority_over_rain_group():
+    msg = advisory(weather_id=211, temp=25, wind_speed=2, aqi=1, units="metric")
+    assert "storm" in msg.lower() or "indoors" in msg.lower()
+
+
+def test_advisory_poor_air_quality():
+    msg = advisory(weather_id=800, temp=25, wind_speed=2, aqi=5, units="metric")
+    assert "air quality" in msg.lower()
+
+
+def test_advisory_pleasant_default():
+    msg = advisory(weather_id=800, temp=22, wind_speed=2, aqi=1, units="metric")
+    assert "pleasant" in msg.lower()
+
+
+def test_advisory_hot_metric_vs_imperial_thresholds():
+    hot_metric = advisory(weather_id=800, temp=35, wind_speed=2, aqi=1, units="metric")
+    hot_imperial = advisory(weather_id=800, temp=95, wind_speed=2, aqi=1, units="imperial")
+    assert "hot" in hot_metric.lower()
+    assert "hot" in hot_imperial.lower()
 
 
 # ---------- cache ----------
@@ -136,6 +163,8 @@ def test_get_weather_success(mock_get):
     assert result["current"]["temp"] == 30
     assert result["air_quality"]["category"] == "Fair"
     assert len(result["forecast"]) == 1
+    assert len(result["hourly"]) == 1
+    assert isinstance(result["advisory"], str) and len(result["advisory"]) > 0
     assert result["cached"] is False
 
 

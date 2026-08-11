@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS search_history (
     lon REAL NOT NULL,
     searched_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS pinned_cities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    city TEXT NOT NULL,
+    country TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    pinned_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(city, country)
+);
 """
 
 
@@ -50,7 +60,7 @@ def get_connection():
 
 def init_db() -> None:
     with get_connection() as conn:
-        conn.execute(SCHEMA)
+        conn.executescript(SCHEMA)
 
 
 def record_search(city: str, country: str, lat: float, lon: float) -> None:
@@ -89,3 +99,37 @@ def recent_searches(limit: int = 8) -> list[dict]:
 def clear_history() -> None:
     with get_connection() as conn:
         conn.execute("DELETE FROM search_history")
+
+
+def pin_city(city: str, country: str, lat: float, lon: float) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO pinned_cities (city, country, lat, lon) VALUES (?, ?, ?, ?)",
+            (city, country, lat, lon),
+        )
+
+
+def unpin_city(city: str, country: str) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM pinned_cities WHERE city = ? AND country = ?",
+            (city, country),
+        )
+
+
+def list_pinned(limit: int = 6) -> list[dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT city, country, lat, lon FROM pinned_cities ORDER BY pinned_at ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def is_pinned(city: str, country: str) -> bool:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM pinned_cities WHERE city = ? AND country = ?",
+            (city, country),
+        ).fetchone()
+        return row is not None

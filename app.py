@@ -10,6 +10,7 @@ only ever talks to this server's /api/* routes.
 
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
@@ -87,6 +88,59 @@ def api_history_get():
 def api_history_clear():
     if DB_AVAILABLE:
         db.clear_history()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/pinned", methods=["GET"])
+def api_pinned_list():
+    if not DB_AVAILABLE:
+        return jsonify([])
+
+    units = request.args.get("units", "metric")
+    pins = db.list_pinned()
+    if not pins:
+        return jsonify([])
+
+    # Each pinned city is an independent lookup, so fetch all of them at
+    # once instead of one-by-one — the same pattern weather_service uses
+    # internally for forecast + air quality, applied across cities here.
+    def lookup(pin):
+        try:
+            data = get_weather(api_key=API_KEY, lat=pin["lat"], lon=pin["lon"], units=units)
+            return {
+                "city": pin["city"], "country": pin["country"],
+                "temp": data["current"]["temp"], "icon": data["current"]["icon"],
+                "sky_theme": data["sky_theme"], "ok": True,
+            }
+        except WeatherServiceError:
+            return {"city": pin["city"], "country": pin["country"], "ok": False}
+
+    with ThreadPoolExecutor(max_workers=min(6, len(pins))) as pool:
+        results = list(pool.map(lookup, pins))
+    return jsonify(results)
+
+
+@app.route("/api/pinned", methods=["POST"])
+def api_pinned_add():
+    if not DB_AVAILABLE:
+        return jsonify({"error": "Pinning isn't available right now."}), 503
+    payload = request.get_json(silent=True) or {}
+    city, country = payload.get("city"), payload.get("country")
+    lat, lon = payload.get("lat"), payload.get("lon")
+    if not city or not country or lat is None or lon is None:
+        return jsonify({"error": "city, country, lat and lon are required"}), 400
+    if len(db.list_pinned(limit=999)) >= 6:
+        return jsonify({"error": "You can pin up to 6 cities — unpin one first."}), 400
+    db.pin_city(city, country, float(lat), float(lon))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/pinned", methods=["DELETE"])
+def api_pinned_remove():
+    if not DB_AVAILABLE:
+        return jsonify({"ok": True})
+    payload = request.get_json(silent=True) or {}
+    db.unpin_city(payload.get("city", ""), payload.get("country", ""))
     return jsonify({"ok": True})
 
 

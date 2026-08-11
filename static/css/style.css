@@ -184,10 +184,10 @@ body{
 }
 @keyframes cardIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
 .card.show{display:block;}
-.graph-bg{position:absolute; inset:0; opacity:0.5; pointer-events:none;}
+.graph-bg{position:absolute; top:0; left:0; right:0; height:260px; opacity:0.45; pointer-events:none;}
 .hero{position:relative; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:20px; padding-bottom:26px;}
 .hero-loc{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--slate); margin-bottom:6px;}
-.hero-city{font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; margin-bottom:14px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;}
+.hero-city{font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
 .hero-localtime{font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500; color:var(--slate); letter-spacing:0.03em;}
 .hero-temp{font-family:'Space Grotesk', sans-serif; font-size:76px; font-weight:700; line-height:1; display:flex; align-items:flex-start;}
 .hero-temp .unit{font-size:28px; margin-top:8px; color:var(--slate); font-weight:500;}
@@ -220,6 +220,51 @@ body{
 .aqi-detail{font-family:'IBM Plex Sans', sans-serif;}
 .aqi-detail #aqiCategory{font-size:15px; font-weight:600; margin-bottom:4px;}
 .aqi-fine{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--slate-dim);}
+
+/* ---------- Pinned cities ---------- */
+.pinned-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;}
+.pinned-row:empty{display:none; margin:0;}
+.pin-chip{
+  display:flex; align-items:center; gap:10px;
+  background:rgba(28,49,81,0.6); border:1px solid var(--line-strong); border-radius:20px;
+  padding:8px 14px 8px 10px; cursor:pointer; font-family:'IBM Plex Sans', sans-serif;
+  transition: border-color .15s ease;
+}
+.pin-chip:hover{border-color:var(--amber);}
+.pin-chip svg{width:18px; height:18px; flex-shrink:0;}
+.pin-chip-name{font-size:12px; color:var(--slate); white-space:nowrap;}
+.pin-chip-temp{font-family:'Space Grotesk', sans-serif; font-size:14px; font-weight:600; white-space:nowrap;}
+.pin-chip-remove{
+  background:none; border:none; color:var(--slate-dim); font-size:14px; line-height:1; cursor:pointer;
+  padding:0 0 0 2px; margin-left:2px;
+}
+.pin-chip-remove:hover{color:var(--danger);}
+
+.pin-btn{
+  background:none; border:none; color:var(--slate-dim); font-size:20px; cursor:pointer;
+  line-height:1; padding:0 0 0 2px; transition: color .15s ease, transform .1s ease;
+}
+.pin-btn:hover{color:var(--amber); transform:scale(1.1);}
+.pin-btn.pinned{color:var(--amber);}
+
+.hero-advisory{
+  font-family:'IBM Plex Sans', sans-serif; font-size:13px; color:var(--cloud);
+  margin-top:14px; padding:10px 14px; background:rgba(232,163,76,0.08);
+  border-left:2px solid var(--amber); border-radius:0 4px 4px 0; max-width:440px;
+}
+
+/* ---------- Hourly strip ---------- */
+.hourly{display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:8px;}
+.hourly::-webkit-scrollbar{height:4px;}
+.hourly::-webkit-scrollbar-thumb{background:var(--line-strong); border-radius:2px;}
+.hour-card{
+  flex:0 0 auto; width:76px; text-align:center;
+  background:rgba(28,49,81,0.6); border:1px solid var(--line); border-radius:6px; padding:12px 6px;
+}
+.hour-card-time{font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--slate-dim); margin-bottom:6px;}
+.hour-card svg{width:26px; height:26px; margin:2px 0;}
+.hour-card-temp{font-family:'Space Grotesk', sans-serif; font-size:14px; font-weight:600; margin-top:4px;}
+.hour-card-pop{font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--teal); margin-top:2px;}
 
 /* ---------- Forecast strip ---------- */
 .forecast-title{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--slate-dim); margin:32px 0 12px; display:none;}
